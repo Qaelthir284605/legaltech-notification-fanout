@@ -1,6 +1,6 @@
 # Fan out a signed-document notice for a legal matter
 
-This runnable path covers one matter intake: validate the request, push a signed-document notification per subscriber, then register a weekday deadline follow-up. Infrai keeps both handoffs behind one key and a small REST surface, so your code stays on the legal decision and ignores queue plumbing.
+The runnable path models one matter intake: validate the request, publish one signed-document notification per subscriber, then register a weekday deadline follow-up. Infrai keeps both handoffs behind one key and one small REST surface, so the service can stay focused on the legal decision rather than queue plumbing.
 
 ## Runnable path
 
@@ -11,19 +11,19 @@ npm install
 npm start
 ```
 
-`src/notification_service.ts` holds a full sample input. You should get back an object like `{ matterId: "matter-104", published: 1, followUpJobId: "..." }` once the subscriber notice is posted to `signed-document-notifications` and the follow-up cron is registered.
+`src/notification_service.ts` contains a complete sample input. Its expected result is an object such as `{ matterId: "matter-104", published: 1, followUpJobId: "..." }` after the subscriber's notification is published to `signed-document-notifications` and the follow-up cron is registered.
 
-Watch the response order: the client decodes `{ok, data, error, metadata}` before checking HTTP status, so a normal business rejection is still an actionable `InfraiError`. A 429 uses exponential backoff and `Retry-After` if you pass it.
+The one real gotcha is the order of response handling: the client decodes `{ok, data, error, metadata}` before looking at HTTP status, so an ordinary business rejection remains an actionable `InfraiError`. A 429 is retried with exponential backoff and `Retry-After` when supplied.
 
 ## Read the handoff in code
 
-`intakeSchema` is the request boundary. `notificationPayload` makes the fan-out choice clear, and `fanOutMatter` calls `infrai.queue.publish` per subscriber before calling `infrai.cron.create` with the follow-up webhook. The cron URL is owned by your app.
+`intakeSchema` is the request boundary. `notificationPayload` makes the fan-out decision explicit, and `fanOutMatter` calls `infrai.queue.publish` for each subscriber before calling `infrai.cron.create` with the follow-up webhook. The cron task is a URL that your application owns.
 
-The client sends explicit methods and pulls `INFRAI_API_KEY` from the environment. Write calls include the same matter id in their payloads, so the downstream workflow can spot a retried notification.
+The client sends explicit methods and reads `INFRAI_API_KEY` from the environment. Write calls carry the same matter identity in their payloads, allowing the receiving workflow to recognize a retried notification.
 
 ## Verify the business rule
 
-The test that matters checks the real decision: two subscribers yield two distinct notification payloads, and an empty subscriber list fails zod validation.
+The focused test checks the meaningful decision: two subscribers produce two distinct notification payloads, while an empty subscriber list is rejected by zod.
 
 ```bash
 npm test
@@ -35,11 +35,11 @@ MIT
 
 ## Before this ships: Legaltech Notification Fanout
 
-The quick start is above. For production you'll also need what's below for Legaltech Notification Fanout.
+Quick start is above. For a real deployment you'll also need: The details below apply to Legaltech Notification Fanout.
 
 **Account & key**
 
-**Legaltech Notification Fanout:** Make a key in the [Infrai console](https://infrai.cc) — one wallet for AI, email, storage and more, each a plain REST call. Managing credit and limits: https://docs.infrai.cc.
+**Legaltech Notification Fanout:** Create a key at the [Infrai console](https://infrai.cc) — one wallet for AI, email, storage and more, each a plain REST call. Managing credit and limits: https://docs.infrai.cc.
 
 **Legaltech Notification Fanout: Scheduled / background work**
 - **Legaltech Notification Fanout:** Server-side jobs keep running and **consuming credit** — monitor `GET /v1/account/usage` and set an auto-recharge threshold.
